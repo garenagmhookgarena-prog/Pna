@@ -1,42 +1,32 @@
-# MaePla V3 Trading Cockpit (V3.3)
+# MaePla V3.3 Trading Cockpit (ครบชุดพร้อมติดตั้งใช้งานได้ทันที)
 
-ห้องนักบินเทรดทองคำ (`XAUUSDm`) ระบบแผนที่นำทางโครงสร้างแม่ปลาแท้ 10 ไทม์เฟรม (`M1, M5, M15, M30, H1, H4, H8, D1, W1, MN1`) พร้อม:
-- **Zero-Lookahead 100%** + ตัวตรวจแก้ครบ 5 จุด (`v3_3_logic_auditor.py`, Unit Test + E2E ผ่าน `17/17`)
-- **MT5 Live Feed + Self-Healing Auto-Reconnect** + **SIM Replay Air-Gap**
-- **TradingView Lightweight Charts (60fps)**: กล่องซิก 50%–100%, เส้น `0/5` นัยยะเฉพาะซิก `H4+`, `ATH` ย้อนหลัง + สแตมป์นับเหตุการณ์หลังสร้างเส้น, แนวสัมผัส `D1/H4`, กรอบวัน `D07`, `Dynamic H1 Wick Summoning`, ลูกศรชี้เป้า `TP1/TP2/STRETCH`, `CycleRunDashboard`, ไม้บรรทัด `Shift+คลิกซ้าย` / `คลิกขวา` ลบ, ปรับสีอิสระ 14 เลเยอร์
-- **Manual Trade Panel**: `Risk%`, ลากตั้ง SL/TP คำนวณ Lot อัตโนมัติ, `Partial Close`, `ATR Guard`, ย้ายซ้าย/ขวาได้
-- **Modular Indicator Plugins**: รองรับปลั๊กอินเสริมใน `user_plugins/`
+ห้องนักบินเทรดทองคำ (`XAUUSDm`) ระบบแผนที่นำทางโครงสร้างแม่ปลาแท้ 10 ไทม์เฟรม (`M1..MN1`) ครบจบใน Repo เดียว (**รวมแกนแม่ปลาแท้ `master_engine/maepla_pure_engine.py` + หน้าจอ `frontend/dist/` ที่คอมไพล์แล้ว** — โคลนลงเครื่องใหม่เปิดใช้งานได้ทันทีโดยไม่ต้องลง Node.js!)
 
-## การติดตั้งและเปิดใช้งาน
-
-### 1. ติดตั้งแพ็กเกจ Python & Frontend
+## วิธีติดตั้งและใช้งานบนเครื่องใหม่ (2 ขั้นตอนจบ!)
+1. เปิด **MetaTrader 5** บนเครื่อง (เข้าสู่ระบบบัญชีที่มี `XAUUSDm`)
+2. โคลนโปรเจกต์แล้วดับเบิลคลิก **`INSTALL_AND_RUN.bat`** (หรือรันใน PowerShell):
 ```powershell
-pip install fastapi uvicorn orjson websockets numpy pytest MetaTrader5 pyinstaller
-cd frontend
-npm install
-npm run build
-cd ..
-```
-
-### 2. เปิดใช้งานโปรแกรม
-> หมายเหตุ: ระบบอ่านแกนคำนวณแบบ Read-Only จาก `C:\MaePla_V3_Master_Clean\02_pure_engine_v3\maepla_pure_engine.py` (ตั้งค่าพาธได้ใน `config/cockpit_settings.json`)
-```powershell
+git clone https://github.com/garenagmhookgarena-prog/Pna.git
+cd Pna
+pip install -r requirements.txt
 python -B run_cockpit.py
 ```
+ครั้งต่อไปแค่ดับเบิลคลิก **`START_MAEPLA_COCKPIT.bat`** เปิดใช้งานได้ทันทีครับ!
 
-### 3. คอมไพล์เป็นไฟล์ `.exe` แบบแยกโฟลเดอร์ (`--onedir`)
+## สร้างไฟล์ `.exe` (Optional)
 ```powershell
 python -B build_exe.py
 ```
 
-### 4. รันชุดทดสอบอัตโนมัติ
+## รันชุดทดสอบอัตโนมัติ (17/17 PASS)
 ```powershell
 python -B -m pytest tests/test_v3_3_five_fixes.py tests/test_cockpit_e2e.py -v
 ```
 
-## เอกสารหลักในคลัง
-- `MAEPLA_V3_2_MASTER_SPEC_AND_CHANGELOG.md` — สเปกลอจิกฉบับสมบูรณ์
-- `CHANGELOG_V3_3_FIVE_FIXES.md` — บันทึกการแก้ไข 5 จุด (V3.3)
-- `BACKTEST_ASSUMED_WICK_TARGETING_REPORT.md` — ผลพิสูจน์ Backtest ไส้อนุมาน 18 เดือน
-- `TEST_RESULTS_REPORT.md` — ผลรันชุดทดสอบ E2E
-- `docs/PART_2_ENGINE_AND_BACKTEST.md` & `docs/PART_3_UI_AND_OPERATIONS_GUIDE.md`
+## โครงสร้างหลักในคลัง
+- `master_engine/maepla_pure_engine.py` — แกนคำนวณแม่ปลาแท้ต้นฉบับ (ตรวจ SHA-256 อัตโนมัติทุกครั้งที่เปิด)
+- `backend/` — FastAPI + WebSocket 60fps + MT5 Gateway + ตัวตรวจแก้ครบ 5 จุด (`v3_3_logic_auditor.py`) + Execution Router
+- `frontend/dist/` — หน้าจอ UI ที่คอมไพล์พร้อมใช้งานทันที (พร้อมซอร์สเต็มใน `frontend/src/`)
+- `config/` & `user_plugins/` — ค่าตั้งต้นและปลั๊กอินเสริม
+- `tests/` — Unit Tests 5 จุด (`test_v3_3_five_fixes.py`) + E2E Suite (`test_cockpit_e2e.py`)
+- `MAEPLA_V3_2_MASTER_SPEC_AND_CHANGELOG.md`, `CHANGELOG_V3_3_FIVE_FIXES.md`, `BACKTEST_ASSUMED_WICK_TARGETING_REPORT.md`

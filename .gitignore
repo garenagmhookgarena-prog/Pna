@@ -5,18 +5,17 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 
-# Build & packaged outputs
+# Heavy build outputs & logs
 build/
 dist/
 *.spec
 *.log
 
-# Local market cache & runtime data
+# Local market cache
 cache/
 
-# Frontend dependencies & build artifacts
+# Frontend node_modules (prebuilt frontend/dist/ IS included for 1-click run without Node.js)
 frontend/node_modules/
-frontend/dist/
 
 # Environment & secrets
 .env

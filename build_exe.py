@@ -40,6 +40,8 @@ def main() -> int:
         f"{ROOT / 'backend' / 'plugins' / 'builtin'};backend/plugins/builtin",
         "--add-data",
         f"{ROOT / 'user_plugins'};user_plugins",
+        "--add-data",
+        f"{ROOT / 'master_engine'};master_engine",
         "--hidden-import",
         "uvicorn.logging",
         "--hidden-import",

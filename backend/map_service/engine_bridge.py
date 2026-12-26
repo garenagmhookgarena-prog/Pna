@@ -75,7 +75,7 @@ def load_master_pure_engine(
         report = verify_master_engine_integrity(engine_path, expected_sha256, raise_on_mismatch=True)
         if _CACHED_ENGINE_MOD is not None and _CACHED_INTEGRITY is not None and _CACHED_INTEGRITY.actual_sha256 == report.actual_sha256:
             return _CACHED_ENGINE_MOD, report
-        p = Path(engine_path)
+        p = Path(report.engine_path)
         spec = importlib.util.spec_from_file_location("maepla_pure_engine_v3_readonly", str(p))
         if spec is None or spec.loader is None:
             raise RuntimeError(f"ไม่สามารถโหลดโมดูลจาก {p}")
