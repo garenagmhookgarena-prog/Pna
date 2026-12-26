@@ -5,9 +5,9 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 
-# Heavy build outputs & logs
-build/
-dist/
+# Heavy root build outputs & logs (keep frontend/dist/ prebuilt for 1-click run without Node.js)
+/build/
+/dist/
 *.spec
 *.log
 
