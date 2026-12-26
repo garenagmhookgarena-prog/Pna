@@ -1,0 +1,19 @@
+{
+  "plugin_id": "mplv_microstructure",
+  "display_name_th": "MPLV V3.1: เส้นโซนย้ำไม้ Perfect-SIG & หมุดปรับขนาด Convex Boost",
+  "version": "3.1.0",
+  "default_slot": "overlay",
+  "default_enabled": true,
+  "allow_slot_switch": false,
+  "params": [
+    {"key": "sniper_depth_pct", "label_th": "เส้นแบ่งโซนท้ายย้ำไม้ 1.6x (% ลึกเข้าหาจุดเช็ค)", "type": "int", "default": 60, "min": 50, "max": 90},
+    {"key": "boost_min_rr", "label_th": "R:R ขั้นต่ำสำหรับหมุดย้ำไม้ Boost", "type": "float", "default": 2.2, "min": 1.5, "max": 5.0},
+    {"key": "min_rvol_absorb", "label_th": "วอลลุ่มดูดซับขั้นต่ำสำหรับหมุด Boost (เท่า)", "type": "float", "default": 1.20, "min": 1.0, "max": 3.0},
+    {"key": "shelf_max_bars", "label_th": "อายุแสดงหมุดย้ำไม้ล่าสุด (แท่ง M5)", "type": "int", "default": 18, "min": 6, "max": 48}
+  ],
+  "plots": [
+    {"plot_id": "d1_sniper_tail", "label_th": "โซนย้ำไม้ D1 Perfect-SIG (ลึกกว่าเส้นนี้ชิดจุดเช็ค = Boost 1.6x)", "style": "line", "default_color": "#fbbf24", "default_width": 2.3, "default_visible": true},
+    {"plot_id": "h4_sniper_tail", "label_th": "โซนย้ำไม้ H4 Perfect-SIG (ลึกกว่าเส้นนี้ชิดจุดเช็ค = Boost 1.6x)", "style": "line", "default_color": "#00f5d4", "default_width": 2.2, "default_visible": true},
+    {"plot_id": "boost_trigger_shelf", "label_th": "หมุดยืนยันย้ำไม้ Boost 1.6x (M5 เบรคคม + R:R สูง/ดูดซับจริง)", "style": "line", "default_color": "#f472b6", "default_width": 2.6, "default_visible": true}
+  ]
+}

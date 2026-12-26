@@ -1,0 +1,52 @@
+{
+  "app_name": "MaePla V3 Trading Cockpit",
+  "symbol": "XAUUSDm",
+  "symbol_fallbacks": ["XAUUSDm", "XAUUSD", "GOLD"],
+  "default_view_tf": "M5",
+  "supported_timeframes": ["M1", "M5", "M15", "M30", "H1", "H4", "H8", "D1", "W1", "MN1"],
+  "default_mode": "LIVE",
+  "default_coach_profile": "COACH_MAEPLA_55",
+  "server_host": "127.0.0.1",
+  "server_port": 8765,
+  "tick_push_interval_ms": 50,
+  "mt5_health_check_interval_sec": 2.0,
+  "mt5_reconnect_base_sec": 1.0,
+  "mt5_reconnect_max_sec": 15.0,
+  "offline_cache_dir": "cache",
+  "master_clean_engine_path": "C:\\MaePla_V3_Master_Clean\\02_pure_engine_v3\\maepla_pure_engine.py",
+  "master_clean_engine_sha256": "8c0d77bba01893e54b18fe7ea411ce6dd32d757ed7b1a55c272839ab634edbd3",
+  "risk_presets_pct": [0.5, 1.0, 2.0, 3.0, 5.0],
+  "default_risk_pct": 1.0,
+  "max_daily_sl_limit": 2,
+  "default_atr_guard": {
+    "enabled": false,
+    "atr_tf": "M15",
+    "atr_period": 14,
+    "auto_be_mult": 1.0,
+    "be_buffer_usd": 0.10,
+    "trail_mult": 2.0,
+    "trail_min_step_usd": 0.25
+  },
+  "layer_defaults": {
+    "sig_d1": true,
+    "sig_h4": true,
+    "sig_h1": true,
+    "sig_h8": false,
+    "sig_w1": false,
+    "ath_lines": true,
+    "touch_lines": true,
+    "d07_frame": true,
+    "sw_boxes": true,
+    "collision_runbox": true,
+    "m5_brake_halos": true,
+    "grid05_in_sig_box": true,
+    "body_collect_zones": true,
+    "checkpoints": true
+  },
+  "sim_defaults": {
+    "initial_balance_usd": 10000.0,
+    "default_spread_usd": 0.16,
+    "leverage": 500,
+    "default_step_tf": "M5"
+  }
+}

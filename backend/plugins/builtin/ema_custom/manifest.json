@@ -1,0 +1,17 @@
+{
+  "plugin_id": "ema_custom",
+  "display_name_th": "เส้นค่าเฉลี่ย EMA อิสระ",
+  "version": "1.0.0",
+  "default_slot": "overlay",
+  "default_enabled": false,
+  "allow_slot_switch": false,
+  "params": [
+    {"key": "period_fast", "label_th": "เส้นเร็ว (แท่ง)", "type": "int", "default": 20, "min": 2, "max": 500},
+    {"key": "period_slow", "label_th": "เส้นช้า (แท่ง)", "type": "int", "default": 50, "min": 2, "max": 1000},
+    {"key": "source_tf", "label_th": "ไทม์เฟรมคำนวณ", "type": "select", "options": ["CURRENT", "M1", "M5", "M15", "M30", "H1", "H4", "H8", "D1", "W1", "MN1"], "default": "CURRENT"}
+  ],
+  "plots": [
+    {"plot_id": "ema_fast", "label_th": "EMA เส้นเร็ว", "style": "line", "default_color": "#facc15", "default_width": 1.5, "default_visible": true},
+    {"plot_id": "ema_slow", "label_th": "EMA เส้นช้า", "style": "line", "default_color": "#ec4899", "default_width": 1.8, "default_visible": true}
+  ]
+}

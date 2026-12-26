@@ -1,0 +1,19 @@
+{
+  "plugin_id": "bollinger_vwap",
+  "display_name_th": "กรอบความผันผวน Bollinger + VWAP วัน",
+  "version": "1.0.0",
+  "default_slot": "overlay",
+  "default_enabled": false,
+  "allow_slot_switch": false,
+  "params": [
+    {"key": "bb_period", "label_th": "จำนวนแท่ง BB", "type": "int", "default": 20, "min": 5, "max": 200},
+    {"key": "bb_std", "label_th": "ส่วนเบี่ยงเบน (SD)", "type": "float", "default": 2.0, "min": 0.5, "max": 5.0},
+    {"key": "source_tf", "label_th": "ไทม์เฟรมคำนวณ", "type": "select", "options": ["CURRENT", "M1", "M5", "M15", "M30", "H1", "H4", "H8", "D1", "W1", "MN1"], "default": "CURRENT"}
+  ],
+  "plots": [
+    {"plot_id": "bb_upper", "label_th": "BB ขอบบน", "style": "line", "default_color": "#38bdf8", "default_width": 1.2, "default_visible": true},
+    {"plot_id": "bb_mid", "label_th": "BB เส้นกลาง", "style": "line", "default_color": "#94a3b8", "default_width": 1.0, "default_visible": true},
+    {"plot_id": "bb_lower", "label_th": "BB ขอบล่าง", "style": "line", "default_color": "#38bdf8", "default_width": 1.2, "default_visible": true},
+    {"plot_id": "daily_vwap", "label_th": "VWAP รายวัน", "style": "line", "default_color": "#fb923c", "default_width": 1.6, "default_visible": true}
+  ]
+}

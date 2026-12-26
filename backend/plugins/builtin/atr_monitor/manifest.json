@@ -1,0 +1,15 @@
+{
+  "plugin_id": "atr_monitor",
+  "display_name_th": "ตัววัดความผันผวน ATR (M1..MN1)",
+  "version": "1.0.0",
+  "default_slot": "subpane",
+  "default_enabled": true,
+  "allow_slot_switch": false,
+  "params": [
+    {"key": "period", "label_th": "จำนวนแท่ง ATR (Wilder)", "type": "int", "default": 14, "min": 2, "max": 100},
+    {"key": "source_tf", "label_th": "ไทม์เฟรมคำนวณ", "type": "select", "options": ["CURRENT", "M1", "M5", "M15", "M30", "H1", "H4", "H8", "D1", "W1", "MN1"], "default": "M15"}
+  ],
+  "plots": [
+    {"plot_id": "atr_usd", "label_th": "ค่า ATR ($USD)", "style": "line", "default_color": "#38bdf8", "default_width": 1.8, "default_visible": true}
+  ]
+}

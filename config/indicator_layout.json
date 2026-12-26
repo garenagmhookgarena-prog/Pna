@@ -1,0 +1,147 @@
+{
+  "version": "1.0",
+  "slots": {
+    "atr_monitor": {
+      "plugin_id": "atr_monitor",
+      "enabled": false,
+      "slot": "subpane",
+      "params": {
+        "period": 14,
+        "source_tf": "M15"
+      },
+      "plots": {
+        "atr_usd": {
+          "color": "#38bdf8",
+          "width": 1.8,
+          "visible": false
+        }
+      }
+    },
+    "bollinger_vwap": {
+      "plugin_id": "bollinger_vwap",
+      "enabled": false,
+      "slot": "overlay",
+      "params": {
+        "bb_period": 20,
+        "bb_std": 2.0,
+        "source_tf": "CURRENT"
+      },
+      "plots": {
+        "bb_upper": {
+          "color": "#38bdf8",
+          "width": 1.2,
+          "visible": true
+        },
+        "bb_mid": {
+          "color": "#94a3b8",
+          "width": 1.0,
+          "visible": true
+        },
+        "bb_lower": {
+          "color": "#38bdf8",
+          "width": 1.2,
+          "visible": true
+        },
+        "daily_vwap": {
+          "color": "#fb923c",
+          "width": 1.6,
+          "visible": true
+        }
+      }
+    },
+    "ema_custom": {
+      "plugin_id": "ema_custom",
+      "enabled": false,
+      "slot": "overlay",
+      "params": {
+        "period_fast": 20,
+        "period_slow": 50,
+        "source_tf": "CURRENT"
+      },
+      "plots": {
+        "ema_fast": {
+          "color": "#facc15",
+          "width": 1.5,
+          "visible": true
+        },
+        "ema_slow": {
+          "color": "#ec4899",
+          "width": 1.8,
+          "visible": true
+        }
+      }
+    },
+    "rsi_macd_wt": {
+      "plugin_id": "rsi_macd_wt",
+      "enabled": false,
+      "slot": "subpane",
+      "params": {
+        "rsi_period": 14,
+        "macd_fast": 12,
+        "macd_slow": 26,
+        "macd_signal": 9,
+        "source_tf": "CURRENT"
+      },
+      "plots": {
+        "rsi": {
+          "color": "#a855f7",
+          "width": 1.4,
+          "visible": true
+        },
+        "macd_hist": {
+          "color": "#2dd4bf",
+          "width": 1.0,
+          "visible": true
+        },
+        "wt1": {
+          "color": "#facc15",
+          "width": 1.3,
+          "visible": true
+        }
+      }
+    },
+    "custom_cci": {
+      "plugin_id": "custom_cci",
+      "enabled": false,
+      "slot": "subpane",
+      "params": {
+        "period": 20,
+        "source_tf": "CURRENT"
+      },
+      "plots": {
+        "cci": {
+          "color": "#22d3ee",
+          "width": 1.6,
+          "visible": false
+        }
+      }
+    },
+    "mplv_microstructure": {
+      "plugin_id": "mplv_microstructure",
+      "enabled": false,
+      "slot": "subpane",
+      "params": {
+        "vol_window": 36,
+        "swing_lookback": 24,
+        "source_tf": "CURRENT"
+      },
+      "plots": {
+        "slai_hist": {
+          "color": "#10b981",
+          "width": 1.4,
+          "visible": true
+        },
+        "pullback_pressure": {
+          "color": "#38bdf8",
+          "width": 1.6,
+          "visible": true
+        },
+        "well_energy": {
+          "color": "#facc15",
+          "width": 1.3,
+          "visible": true
+        }
+      }
+    }
+  }
+}

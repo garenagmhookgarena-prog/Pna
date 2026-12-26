@@ -1,0 +1,15 @@
+{
+  "plugin_id": "custom_cci",
+  "display_name_th": "CCI อิสระ (User Plugin ตัวอย่าง)",
+  "version": "1.0.0",
+  "default_slot": "subpane",
+  "default_enabled": false,
+  "allow_slot_switch": false,
+  "params": [
+    {"key": "period", "label_th": "คาบ CCI", "type": "int", "default": 20, "min": 2, "max": 200},
+    {"key": "source_tf", "label_th": "ไทม์เฟรมคำนวณ", "type": "select", "options": ["CURRENT", "M1", "M5", "M15", "M30", "H1", "H4", "H8", "D1", "W1", "MN1"], "default": "CURRENT"}
+  ],
+  "plots": [
+    {"plot_id": "cci", "label_th": "CCI (20)", "style": "line", "default_color": "#22d3ee", "default_width": 1.6, "default_visible": true}
+  ]
+}
