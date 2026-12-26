@@ -43,6 +43,8 @@ from backend.map_service.v3_3_logic_auditor import (
     audit_sig_position_v3_3,
     build_collision_target_fields,
     compute_causal_ath_event_stamps,
+    evaluate_d07_check1_cycle_v3_4,
+    filter_active_doji_sw_boxes_v3_4,
 )
 from backend.map_service.thai_display_mapper import (
     COACH_PROFILE_TH,
@@ -383,6 +385,18 @@ class MaePlaMapAdapter:
         except Exception:
             pass
 
+        # V3.4 จุดที่ 7: กรองกรอบโดจิ (L3_DOJI_SW) ที่ถูกราคาปิดแท่งทะลุ [wick_lo, wick_hi] ออกไปก่อนส่งต่อทุกส่วน
+        active_sw_boxes = filter_active_doji_sw_boxes_v3_4(snap.sw_boxes, bars_map, as_of_ts)
+        dropped_doji_keys: set[tuple[str, int]] = {
+            (str(getattr(b, "tf", "")).upper(), int(getattr(b, "created_ts", 0)))
+            for b in (snap.sw_boxes or ())
+            if str(getattr(b, "tier", "")) == "L3_DOJI_SW"
+        } - {
+            (str(getattr(b, "tf", "")).upper(), int(getattr(b, "created_ts", 0)))
+            for b in active_sw_boxes
+            if str(getattr(b, "tier", "")) == "L3_DOJI_SW"
+        }
+
         # V3.3 จุดที่ 1 + 2 + 4: รวมผลวินิจฉัยตำแหน่งซิก (แยกแนวรับ/ต้าน 1-3 แท่ง + 0/5 นัยยะ + กรอบ SW ก่อนซิก + แท่งเก่าขวาง)
         # เป็นชุดข้อมูลเดียว (unified_diag) เพื่อส่งตรงกันทั้งตัวตรวจ, แผนที่, และกล่องซิก!
         unified_diag: dict[str, list[str]] = {}
@@ -412,7 +426,7 @@ class MaePlaMapAdapter:
                 ath_events=ath_events,
                 touch_lines_by_tf=snap.touch_lines,
                 d07=snap.d07,
-                sw_boxes=snap.sw_boxes,
+                sw_boxes=active_sw_boxes,
                 significant_05=snap.grid05.significant_levels,
                 prior_close_px=prior_close,
                 has_left_congestion=has_cong,
@@ -699,10 +713,10 @@ class MaePlaMapAdapter:
             except Exception:
                 pass
 
-        # SW Boxes (4 ชั้นตามลำดับเกิดก่อน -> หลัง)
+        # SW Boxes (4 ชั้นตามลำดับเกิดก่อน -> หลัง, ผ่านตัวกรอง V3.4 จุดที่ 7 ตัด L3_DOJI_SW ที่ถูกปิดทะลุแล้วออก)
         sw_list: list[dict[str, Any]] = []
         if vis.get("sw_boxes", True):
-            for swb in snap.sw_boxes:
+            for swb in active_sw_boxes:
                 if swb.tier_order >= 3 and not vis.get("sw_minor_l3_l4", True):
                     continue
                 w_body = float(swb.width_body_usd)
@@ -723,21 +737,33 @@ class MaePlaMapAdapter:
                     "label_th": f"กรอบไซด์เวย์ชั้น {swb.tier_order} ({swb.tf}: {float(swb.body_lo):.2f}–{float(swb.body_hi):.2f})",
                 })
 
-        # D07 Frame (ส่ง day_start_ts_utc ของเวลาเปิดวัน 07:00 ICT = 00:00 UTC เพื่อล็อกขอบซ้ายแม่นยำ)
+        # D07 Frame (ส่ง day_start_ts_utc ของเวลาเปิดวัน 07:00 ICT = 00:00 UTC + V3.4 จุดที่ 9 ตรวจความพร้อมข้อมูลก่อนผ่านข้อแรก)
         d07_list: list[dict[str, Any]] = []
         if vis.get("d07_frame", True):
             d07 = snap.d07
             is_morn = bool(snap.market_context.morning_d07_active)
             day_start_utc = int((int(snap.as_of_ts) // 86400) * 86400)
+            chk1_res = evaluate_d07_check1_cycle_v3_4(
+                h4_bars=bars_map.get("H4"),
+                h1_bars=bars_map.get("H1"),
+                h4_cycle=snap.cycles.get("H4"),
+                h1_cycle=snap.cycles.get("H1"),
+                as_of_ts=as_of_ts,
+            )
+            raw_checks = int(d07.checks_passed)
+            eff_checks = raw_checks if chk1_res["chk1_passed"] else max(0, raw_checks - 1)
             d07_list.append({
                 "lo_px": round(float(d07.lo_px), 2),
                 "mid_px": round(float(d07.mid_px), 2),
                 "hi_px": round(float(d07.hi_px), 2),
                 "day_start_ts_utc": day_start_utc,
                 "is_morning_solid": is_morn,
-                "checks_passed": int(d07.checks_passed),
+                "checks_passed": eff_checks,
+                "data_ready": bool(chk1_res["data_ready"]),
+                "chk1_passed": bool(chk1_res["chk1_passed"]),
+                "chk1_reason": str(chk1_res["reason"]),
                 "label_th": (
-                    f"กรอบวันเช้า 07:00 ({float(d07.lo_px):.0f} / {float(d07.mid_px):.0f} / {float(d07.hi_px):.0f} | ผ่าน {int(d07.checks_passed)}/4)"
+                    f"กรอบวันเช้า 07:00 ({float(d07.lo_px):.0f} / {float(d07.mid_px):.0f} / {float(d07.hi_px):.0f} | ผ่าน {eff_checks}/4)"
                     if is_morn
                     else f"กรอบวัน D07 ({float(d07.lo_px):.0f}–{float(d07.hi_px):.0f})"
                 ),

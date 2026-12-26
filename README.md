@@ -1,4 +1,4 @@
-# MaePla V3.3 Trading Cockpit (ครบชุดพร้อมติดตั้งใช้งานได้ทันที)
+# MaePla V3.4 Trading Cockpit (ครบชุดพร้อมติดตั้งใช้งานได้ทันที — แก้ครบ 9 จุด)
 
 ห้องนักบินเทรดทองคำ (`XAUUSDm`) ระบบแผนที่นำทางโครงสร้างแม่ปลาแท้ 10 ไทม์เฟรม (`M1, M5, M15, M30, H1, H4, H8, D1, W1, MN1`)  
 รวมครบใน Repo เดียว (**แกนแม่ปลาแท้ `master_engine/maepla_pure_engine.py` + หน้าจอ `frontend/dist/` ที่คอมไพล์แล้ว**) โคลนลงเครื่องใหม่เปิดใช้งานได้ทันทีโดยไม่ต้องลง Node.js
@@ -39,7 +39,7 @@
   ```powershell
   python -B build_exe.py
   ```
-- **รันชุดทดสอบอัตโนมัติ (Unit Test แก้ 5 จุด + E2E ครบ 17 ข้อ):**
+- **รันชุดทดสอบอัตโนมัติ (Unit Test แก้ครบ 9 จุด + E2E ครบ 21 ข้อ):**
   ```powershell
   python -B -m pytest tests/test_v3_3_five_fixes.py tests/test_cockpit_e2e.py -v
   ```
@@ -57,6 +57,7 @@
 ## เอกสารประกอบในคลัง
 - [`INSTALL_GUIDE_TH.md`](INSTALL_GUIDE_TH.md) — คู่มือการติดตั้งและแก้ปัญหาเบื้องต้นฉบับละเอียด
 - [`MAEPLA_V3_2_MASTER_SPEC_AND_CHANGELOG.md`](MAEPLA_V3_2_MASTER_SPEC_AND_CHANGELOG.md) — สเปกลอจิกแม่ปลาแท้ฉบับเต็ม
-- [`CHANGELOG_V3_3_FIVE_FIXES.md`](CHANGELOG_V3_3_FIVE_FIXES.md) — บันทึกการแก้ไขครบ 5 จุด (V3.3)
+- [`CHANGELOG_V3_4_NINE_FIXES.md`](CHANGELOG_V3_4_NINE_FIXES.md) — บันทึกการแก้ไขครบทั้ง 9 จุด (V3.4: ข้อ 1–5 + ข้อ 6–9)
+- [`CHANGELOG_V3_3_FIVE_FIXES.md`](CHANGELOG_V3_3_FIVE_FIXES.md) — บันทึกการแก้ไข 5 จุดแรก (V3.3)
 - [`BACKTEST_ASSUMED_WICK_TARGETING_REPORT.md`](BACKTEST_ASSUMED_WICK_TARGETING_REPORT.md) — รายงาน Backtest ไส้อนุมาน 18 เดือน Zero-Lookahead
 - [`TEST_RESULTS_REPORT.md`](TEST_RESULTS_REPORT.md) — รายงานผลรันชุดทดสอบ E2E

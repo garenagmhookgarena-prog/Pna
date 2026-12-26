@@ -84,6 +84,10 @@ class ActiveSigBoxDTO:
     grid05_secondary: list[float]
     is_fake_sig: bool = False
     fake_reasons_th: list[str] = field(default_factory=list)
+    stack_box2_tp1_price: float | None = None
+    stack_box2_tp2_price: float | None = None
+    post_sig_order_ambiguous: bool = False
+    causal_post_run_pts: int | None = None
 
 
 @dataclass(frozen=True)

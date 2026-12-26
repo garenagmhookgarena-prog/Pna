@@ -22,6 +22,10 @@ from backend.map_service.thai_display_mapper import (
     map_direction_th,
     map_pa_label,
 )
+from backend.map_service.v3_3_logic_auditor import (
+    compute_causal_post_sig_run_v3_4,
+    resolve_stack_dual_targets_v3_4,
+)
 
 sys.dont_write_bytecode = True
 
@@ -190,6 +194,45 @@ def build_active_sig_boxes(
             rem_usd = (tp1_px - cur_px) if sd == 1 else (cur_px - tp1_px)
             rem_pts = max(0, int(round(rem_usd * 100.0)))
 
+        # V3.4 จุดที่ 8: ซิกค้ำสองชุด -> คำนวณเป้าชุดที่ 2 จากฐานยืนยันก่อนหน้าที่ต่างจากฐานปัจจุบัน (> 0.10)
+        _DEFAULT_TP_DIST = {"W1": (100.0, 200.0), "D1": (50.0, 100.0), "H4": (15.0, 30.0), "H1": (10.0, 20.0)}
+        def_tp1_u, def_tp2_u = _DEFAULT_TP_DIST.get(tf, (15.0, 30.0))
+        cur_anc_f = float(getattr(cy, "anchor_price", 0.0) or 0.0)
+        tp1_u = abs(tp1_px - cur_anc_f) if (tp1_px is not None and cur_anc_f > 0.0) else def_tp1_u
+        tp2_u = abs(tp2_px - cur_anc_f) if (tp2_px is not None and cur_anc_f > 0.0) else def_tp2_u
+        stack_dual = resolve_stack_dual_targets_v3_4(
+            stack_anchors=getattr(cy, "stack_anchors", ()) or (),
+            cur_anchor=cur_anc_f,
+            direction=sd,
+            tp1_usd=tp1_u,
+            tp2_usd=tp2_u,
+        ) if cur_anc_f > 0.0 else {"stack_box2_tp1_px": None, "stack_box2_tp2_px": None}
+
+        # V3.4 จุดที่ 6: คงลำดับเวลา M5 ของแท่งหลังซิกเมื่อปิดแท่ง (ไม่ดึงยอดก่อนจุดเปลี่ยนไส้อนุมานมารวม!)
+        post_order_ambig = False
+        causal_post_pts: int | None = None
+        tf_bars = (bars_map or {}).get(tf)
+        m5_bars = (bars_map or {}).get("M5")
+        if tf in ("H4", "D1") and tf_bars is not None and len(tf_bars.get("ts", [])) > 0:
+            ts_arr = np.asarray(tf_bars["ts"], dtype=np.int64)
+            cts_arr = np.asarray(tf_bars.get("close_ts", ts_arr + (14400 if tf == "H4" else 86400)), dtype=np.int64)
+            post_mask = (ts_arr == int(cy.sig_close_ts)) & (cts_arr <= int(snap.as_of_ts))
+            post_idxs = np.where(post_mask)[0]
+            if len(post_idxs) > 0:
+                pi = int(post_idxs[0])
+                c_res = compute_causal_post_sig_run_v3_4(
+                    sig_close_ts=int(cy.sig_close_ts),
+                    post_bar_open=float(tf_bars["o"][pi]),
+                    post_bar_high=float(tf_bars["h"][pi]),
+                    post_bar_low=float(tf_bars["l"][pi]),
+                    post_bar_close_ts=int(cts_arr[pi]),
+                    direction=sd,
+                    tp1_usd=tp1_u,
+                    sub_closed_bars=m5_bars,
+                )
+                post_order_ambig = bool(c_res["order_ambiguous"])
+                causal_post_pts = int(c_res["max_run_pts"])
+
         # ขอบเขตโซนเก็บบอดี้ 50%–100% (วัดจากกึ่งกลางแท่งซิก -> ปลายไส้จุดเช็ค/ชุด PA ตามกฎแยก 2 โลก)
         sig_mid = round(0.5 * (float(cy.sig_h) + float(cy.sig_l)), 2)
         if sd == 1:
@@ -269,6 +312,10 @@ def build_active_sig_boxes(
                 grid05_secondary=s05,
                 is_fake_sig=bool(fake_th),
                 fake_reasons_th=fake_th,
+                stack_box2_tp1_price=stack_dual["stack_box2_tp1_px"],
+                stack_box2_tp2_price=stack_dual["stack_box2_tp2_px"],
+                post_sig_order_ambiguous=post_order_ambig,
+                causal_post_run_pts=causal_post_pts,
             )
         )
 

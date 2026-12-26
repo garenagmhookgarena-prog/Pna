@@ -304,3 +304,196 @@ def build_collision_target_fields(
         "collision_band_lo": round(min(tgt_px, hit_px) - 1.5, 2),
         "collision_band_hi": round(max(tgt_px, hit_px) + 1.5, 2),
     }
+
+
+# =============================================================================
+# V3.4 Fixes (ข้อ 6–9 ตามรายงาน C:\เอกสารชุดใหม่\03_ผลตรวจเพิ่มเติม_ข้อ6ถึง9.txt)
+# =============================================================================
+
+def compute_causal_post_sig_run_v3_4(
+    sig_close_ts: int,
+    post_bar_open: float,
+    post_bar_high: float,
+    post_bar_low: float,
+    post_bar_close_ts: int,
+    direction: int,
+    tp1_usd: float,
+    sub_closed_bars: dict[str, np.ndarray] | None = None,
+) -> dict[str, Any]:
+    """
+    จุดที่ 6: คำนวณระยะวิ่งของแท่งหลังซิก (Stage-1 -> Stage-2) โดยรักษาลำดับเวลาจากแท่งย่อย (M5)
+    - ห้ามดึงยอดสูง/ต่ำที่เกิด *ก่อน* จุดเปลี่ยนไส้อนุมาน (anchor_idx) มารวมตอนปิดแท่ง!
+    - หากเกิดทั้งจุดต่ำสุดและจุดสูงสุดในแท่งย่อยแท่งเดียวกันจนแยกไม่ได้ -> order_ambiguous=True และไม่รับรอง tp1_hit หลอก
+    """
+    sd = 1 if int(direction) >= 0 else -1
+    if sub_closed_bars is not None and len(sub_closed_bars.get("ts", [])) > 0:
+        ts_a = np.asarray(sub_closed_bars["ts"], dtype=np.int64)
+        cts_a = np.asarray(sub_closed_bars.get("close_ts", ts_a + 300), dtype=np.int64)
+        h_a = np.asarray(sub_closed_bars["h"], dtype=np.float64)
+        l_a = np.asarray(sub_closed_bars["l"], dtype=np.float64)
+        mask = (ts_a >= int(sig_close_ts)) & (cts_a <= int(post_bar_close_ts))
+        idxs = np.where(mask)[0]
+        if len(idxs) > 0:
+            sh = h_a[idxs]
+            sl = l_a[idxs]
+            sts = ts_a[idxs]
+            if sd == 1:
+                # หาจุดต่ำสุด (ไส้ฐาน) ที่เกิดขึ้นจริง (หากเท่ากันยึดแท่งแรก)
+                anc_k = int(np.argmin(sl))
+                anc_px = float(sl[anc_k])
+                # ยอดหลังแท่ง anchor (strictly after anc_k)
+                after_hi = float(np.max(sh[anc_k + 1 :])) if (anc_k + 1 < len(sh)) else anc_px
+                same_bar_hi = float(sh[anc_k])
+                strict_run = max(0.0, after_hi - anc_px)
+                same_bar_run = max(0.0, same_bar_hi - anc_px)
+            else:
+                anc_k = int(np.argmax(sh))
+                anc_px = float(sh[anc_k])
+                after_lo = float(np.min(sl[anc_k + 1 :])) if (anc_k + 1 < len(sl)) else anc_px
+                same_bar_lo = float(sl[anc_k])
+                strict_run = max(0.0, anc_px - after_lo)
+                same_bar_run = max(0.0, anc_px - same_bar_lo)
+
+            # แยกกรณีที่ peak เกิดในแท่งย่อยเดียวกับ anchor และแท่งหลังยังไม่เคยถึง TP1 -> order_ambiguous
+            order_ambiguous = (same_bar_run > strict_run + 1e-6) and (same_bar_run >= float(tp1_usd)) and (strict_run < float(tp1_usd))
+            eff_run = strict_run if order_ambiguous else max(strict_run, same_bar_run)
+            return {
+                "anchor_price": round(anc_px, 2),
+                "anchor_ts": int(sts[anc_k]),
+                "max_run_usd": round(eff_run, 2),
+                "max_run_pts": int(round(eff_run * 100.0)),
+                "tp1_hit": (not order_ambiguous) and (eff_run >= float(tp1_usd)),
+                "order_ambiguous": bool(order_ambiguous),
+            }
+
+    # กรณีไม่มีแท่งย่อย: ไม่สามารถยืนยันลำดับภายในแท่งได้หากเปิดแท่งไม่ตรงขอบ -> รายงาน order_ambiguous
+    anc_px = float(post_bar_low) if sd == 1 else float(post_bar_high)
+    full_span = max(0.0, float(post_bar_high) - float(post_bar_low))
+    return {
+        "anchor_price": round(anc_px, 2),
+        "anchor_ts": int(sig_close_ts),
+        "max_run_usd": round(full_span, 2),
+        "max_run_pts": int(round(full_span * 100.0)),
+        "tp1_hit": False,
+        "order_ambiguous": True,
+    }
+
+
+def filter_active_doji_sw_boxes_v3_4(
+    sw_boxes: list[Any] | tuple[Any, ...],
+    bars_by_tf: dict[str, dict[str, np.ndarray]],
+    as_of_ts: int,
+    break_tol_usd: float = 0.01,
+) -> list[Any]:
+    """
+    จุดที่ 7: กรองกรอบโดจิ (L3_DOJI_SW) ที่ถูกราคาปิดแท่งทะลุกรอบ [wick_lo, wick_hi] ออกไปแล้ว
+    - ปิดเหนือ wick_hi หรือปิดต่ำกว่า wick_lo -> กรอบถูกทำลายแล้ว (ตัดออกทันที)
+    - แค่ไส้แทงออกแต่ราคาปิดกลับเข้ามาใน [wick_lo, wick_hi] -> คงกรอบไว้
+    """
+    active: list[Any] = []
+    for box in sw_boxes or ():
+        tier = str(getattr(box, "tier", ""))
+        if tier != "L3_DOJI_SW":
+            active.append(box)
+            continue
+
+        tf = str(getattr(box, "tf", "")).upper()
+        created_ts = int(getattr(box, "created_ts", 0))
+        w_lo = float(getattr(box, "wick_lo", 0.0))
+        w_hi = float(getattr(box, "wick_hi", 0.0))
+        bars = (bars_by_tf or {}).get(tf)
+        if bars is None or len(bars.get("ts", [])) == 0:
+            active.append(box)
+            continue
+
+        ts_a = np.asarray(bars["ts"], dtype=np.int64)
+        cts_a = np.asarray(bars.get("close_ts", ts_a + TF_SEC_MAP.get(tf, 14400)), dtype=np.int64)
+        c_a = np.asarray(bars["c"], dtype=np.float64)
+        after_mask = (ts_a > created_ts) & (cts_a <= int(as_of_ts))
+        after_closes = c_a[after_mask]
+        broken = bool(np.any((after_closes > w_hi + break_tol_usd) | (after_closes < w_lo - break_tol_usd)))
+        if not broken:
+            active.append(box)
+    return active
+
+
+def resolve_stack_dual_targets_v3_4(
+    stack_anchors: list[float] | tuple[float, ...],
+    cur_anchor: float,
+    direction: int,
+    tp1_usd: float,
+    tp2_usd: float,
+    min_diff: float = 0.10,
+) -> dict[str, float | None]:
+    """
+    จุดที่ 8: ซิกค้ำสองชุด -> ค้นหาฐานยืนยันก่อนหน้าใน stack_anchors ที่ต่างจาก cur_anchor เกิน min_diff
+    เพื่อส่งเป้าชุดที่ 2 (stack_box2_tp1_px / stack_box2_tp2_px) แยกจากเป้าหลัก (ไม่หยิบฐานซ้ำมาเทียบตัวเอง!)
+    """
+    sd = 1 if int(direction) >= 0 else -1
+    anc = round(float(cur_anchor), 2)
+    prior_anchor: float | None = None
+    for cand in reversed(list(stack_anchors or ())):
+        cf = round(float(cand), 2)
+        if cf > 0.0 and abs(cf - anc) > float(min_diff):
+            prior_anchor = cf
+            break
+
+    if prior_anchor is None:
+        return {
+            "primary_anchor": anc,
+            "primary_tp1_px": round(anc + sd * float(tp1_usd), 2),
+            "primary_tp2_px": round(anc + sd * float(tp2_usd), 2),
+            "stack_box2_anchor": None,
+            "stack_box2_tp1_px": None,
+            "stack_box2_tp2_px": None,
+        }
+    return {
+        "primary_anchor": anc,
+        "primary_tp1_px": round(anc + sd * float(tp1_usd), 2),
+        "primary_tp2_px": round(anc + sd * float(tp2_usd), 2),
+        "stack_box2_anchor": prior_anchor,
+        "stack_box2_tp1_px": round(prior_anchor + sd * float(tp1_usd), 2),
+        "stack_box2_tp2_px": round(prior_anchor + sd * float(tp2_usd), 2),
+    }
+
+
+def evaluate_d07_check1_cycle_v3_4(
+    h4_bars: dict[str, np.ndarray] | None,
+    h1_bars: dict[str, np.ndarray] | None,
+    h4_cycle: Any,
+    h1_cycle: Any,
+    as_of_ts: int,
+    min_h4_bars: int = 3,
+) -> dict[str, Any]:
+    """
+    จุดที่ 9: กรอบวัน D07 ห้ามให้ chk1 ผ่านอัตโนมัติเมื่อข้อมูลแท่ง H4 ไม่พร้อม!
+    แยก "ข้อมูลไม่พอ (INSUFFICIENT_CYCLE_DATA)" ออกจาก "สถานะ SW จริง" (ไม่บังคับใช้ซิก H1)
+    """
+    n_h4 = 0
+    if h4_bars is not None and len(h4_bars.get("ts", [])) > 0:
+        cts4 = np.asarray(h4_bars.get("close_ts", h4_bars["ts"] + 14400), dtype=np.int64)
+        n_h4 = int(np.sum(cts4 <= int(as_of_ts)))
+
+    n_h1 = 0
+    if h1_bars is not None and len(h1_bars.get("ts", [])) > 0:
+        cts1 = np.asarray(h1_bars.get("close_ts", h1_bars["ts"] + 3600), dtype=np.int64)
+        n_h1 = int(np.sum(cts1 <= int(as_of_ts)))
+
+    if n_h4 < int(min_h4_bars) or h4_cycle is None:
+        return {
+            "data_ready": False,
+            "chk1_passed": False,
+            "h4_closed_count": n_h4,
+            "h1_closed_count": n_h1,
+            "reason": "INSUFFICIENT_CYCLE_DATA",
+        }
+
+    h4_state = str(getattr(h4_cycle, "cycle_state", "") or "")
+    h1_state = str(getattr(h1_cycle, "cycle_state", "") or "") if h1_cycle is not None else "NO_DATA"
+    return {
+        "data_ready": True,
+        "chk1_passed": bool(h4_state),
+        "h4_closed_count": n_h4,
+        "h1_closed_count": n_h1,
+        "reason": f"C1_CYCLE={h4_state}/{h1_state}",
+    }

@@ -23,7 +23,11 @@ from backend.map_service.v3_3_logic_auditor import (
     audit_sig_position_v3_3,
     build_collision_target_fields,
     compute_causal_ath_event_stamps,
+    compute_causal_post_sig_run_v3_4,
+    evaluate_d07_check1_cycle_v3_4,
+    filter_active_doji_sw_boxes_v3_4,
     filter_independent_sw_boxes,
+    resolve_stack_dual_targets_v3_4,
 )
 
 
@@ -254,6 +258,158 @@ def test_fix_5_h4_collision_arrow_matches_actual_tp2_and_stretch_targets() -> No
         assert cf["hit_tp_price"] == hit_tp
         assert cf["distance_pts"] == expected_pts
         assert cf["target_frame_price"] == frame_px
+
+
+def test_fix_6_post_sig_h4_run_preserves_m5_order_buy_and_sell() -> None:
+    """
+    จุดที่ 6 (V3.4): แท่ง H4 หลังซิก Open=1009.50, High=1022.00, Low=1006.50, Close=1015.00 (48 แท่ง M5)
+    - กรณี ก (BUY): ขึ้น 1022 ก่อน -> ย่อ 1006.50 -> ขึ้น 1015 => ระยะหลังจุดเปลี่ยนไส้ต้อง = 850 จุด และ tp1_hit=False!
+    - กรณี ข (BUY): ลง 1006.50 ก่อน -> ขึ้น 1022 => ระยะจริง = 1,550 จุด และ tp1_hit=True!
+    - กลับทิศเป็น SELL ทั้ง 2 กรณี + กรณีเกิดสุดขั้วทั้งสองใน M5 แท่งเดียวกัน => order_ambiguous=True, tp1_hit=False
+    """
+    t0 = 1_700_000_000
+    t_close = t0 + 14400
+    m5_ts = np.array([t0 + i * 300 for i in range(48)], dtype=np.int64)
+    m5_cts = m5_ts + 300
+
+    # --- ขาขึ้น (BUY, TP1 = 15.00 USD / 1,500 จุด) ---
+    # กรณี ก: แท่งที่ 5 ขึ้น 1022 ก่อน, แท่งที่ 20 ลง 1006.50, แท่งที่ 40 ขึ้น 1015.00
+    h_a = np.full(48, 1011.0, dtype=np.float64)
+    l_a = np.full(48, 1009.0, dtype=np.float64)
+    h_a[5] = 1022.0
+    l_a[20] = 1006.50
+    h_a[40] = 1015.0
+    res_a = compute_causal_post_sig_run_v3_4(t0, 1009.5, 1022.0, 1006.5, t_close, 1, 15.0, {"ts": m5_ts, "close_ts": m5_cts, "h": h_a, "l": l_a})
+    assert res_a["anchor_price"] == 1006.50
+    assert res_a["max_run_pts"] == 850
+    assert res_a["tp1_hit"] is False
+    assert res_a["order_ambiguous"] is False
+
+    # กรณี ข: แท่งที่ 5 ลง 1006.50 ก่อน, แท่งที่ 20 ขึ้น 1022.00
+    h_b = np.full(48, 1011.0, dtype=np.float64)
+    l_b = np.full(48, 1009.0, dtype=np.float64)
+    l_b[5] = 1006.50
+    h_b[20] = 1022.0
+    res_b = compute_causal_post_sig_run_v3_4(t0, 1009.5, 1022.0, 1006.5, t_close, 1, 15.0, {"ts": m5_ts, "close_ts": m5_cts, "h": h_b, "l": l_b})
+    assert res_b["anchor_price"] == 1006.50
+    assert res_b["max_run_pts"] == 1550
+    assert res_b["tp1_hit"] is True
+    assert res_b["order_ambiguous"] is False
+
+    # --- ขาลง (SELL, กลับทิศสมมาตรรอบ 1009.50) ---
+    # กรณี ก (SELL): ลง 997 ก่อน -> เด้ง 1012.50 -> ลงแค่ 1004.00 => ระยะจริง 850 จุด, tp1_hit=False
+    h_sa = np.full(48, 1010.0, dtype=np.float64)
+    l_sa = np.full(48, 1008.0, dtype=np.float64)
+    l_sa[5] = 997.0
+    h_sa[20] = 1012.50
+    l_sa[40] = 1004.0
+    res_sa = compute_causal_post_sig_run_v3_4(t0, 1009.5, 1012.5, 997.0, t_close, -1, 15.0, {"ts": m5_ts, "close_ts": m5_cts, "h": h_sa, "l": l_sa})
+    assert res_sa["anchor_price"] == 1012.50
+    assert res_sa["max_run_pts"] == 850
+    assert res_sa["tp1_hit"] is False
+
+    # กรณี ข (SELL): เด้ง 1012.50 ก่อน -> ทุบลง 997.00 => ระยะจริง 1,550 จุด, tp1_hit=True
+    h_sb = np.full(48, 1010.0, dtype=np.float64)
+    l_sb = np.full(48, 1008.0, dtype=np.float64)
+    h_sb[5] = 1012.50
+    l_sb[20] = 997.0
+    res_sb = compute_causal_post_sig_run_v3_4(t0, 1009.5, 1012.5, 997.0, t_close, -1, 15.0, {"ts": m5_ts, "close_ts": m5_cts, "h": h_sb, "l": l_sb})
+    assert res_sb["anchor_price"] == 1012.50
+    assert res_sb["max_run_pts"] == 1550
+    assert res_sb["tp1_hit"] is True
+
+    # กรณี ค: ทั้ง 1006.50 และ 1022.00 เกิดใน M5 แท่งเดียวกัน (แท่งที่ 10) -> order_ambiguous=True และไม่รับรอง tp1_hit
+    h_amb = np.full(48, 1011.0, dtype=np.float64)
+    l_amb = np.full(48, 1009.0, dtype=np.float64)
+    l_amb[10] = 1006.50
+    h_amb[10] = 1022.00
+    res_amb = compute_causal_post_sig_run_v3_4(t0, 1009.5, 1022.0, 1006.5, t_close, 1, 15.0, {"ts": m5_ts, "close_ts": m5_cts, "h": h_amb, "l": l_amb})
+    assert res_amb["order_ambiguous"] is True
+    assert res_amb["tp1_hit"] is False
+
+
+def test_fix_7_broken_doji_sw_box_is_removed_while_wick_poke_stays() -> None:
+    """
+    จุดที่ 7 (V3.4): กรอบโดจิ H4 (1,000–1,008)
+    - แท่งต่อมาปิด 1,012 และ 996 (ปิดทะลุกรอบ) -> ต้องถูกตัดออกจากรายการกรอบที่ยังมีผลทันที
+    - กรณีแค่ไส้แทง 1,011 แต่ราคาปิดกลับเข้า 1,006 -> กรอบต้องยังอยู่
+    """
+    t0 = 1_700_000_000
+    h4 = 14400
+    doji_box = _MockSwBox("L3_DOJI_SW", 3, "H4", created_ts=t0, body_lo=1003.0, body_hi=1005.0, wick_lo=1000.0, wick_hi=1008.0)
+
+    # (ก) ปิดทะลุ 1,012 แล้วปิดทะลุ 996 -> ต้องถูกตัดทิ้ง
+    bars_broken = {
+        "H4": {
+            "ts": np.array([t0, t0 + h4, t0 + 2 * h4], dtype=np.int64),
+            "close_ts": np.array([t0 + h4, t0 + 2 * h4, t0 + 3 * h4], dtype=np.int64),
+            "h": np.array([1008.0, 1014.0, 1009.0], dtype=np.float64),
+            "l": np.array([1000.0, 1004.0, 995.0], dtype=np.float64),
+            "c": np.array([1004.0, 1012.0, 996.0], dtype=np.float64),
+        }
+    }
+    kept_broken = filter_active_doji_sw_boxes_v3_4([doji_box], bars_broken, as_of_ts=t0 + 3 * h4)
+    assert len(kept_broken) == 0, f"Broken L3_DOJI_SW must be removed! got {kept_broken}"
+
+    # (ข) ไส้แทงออก 1,011 แต่ปิดกลับเข้า 1,006 -> ต้องยังคงกรอบไว้
+    bars_wick_only = {
+        "H4": {
+            "ts": np.array([t0, t0 + h4], dtype=np.int64),
+            "close_ts": np.array([t0 + h4, t0 + 2 * h4], dtype=np.int64),
+            "h": np.array([1008.0, 1011.0], dtype=np.float64),
+            "l": np.array([1000.0, 1001.0], dtype=np.float64),
+            "c": np.array([1004.0, 1006.0], dtype=np.float64),
+        }
+    }
+    kept_wick = filter_active_doji_sw_boxes_v3_4([doji_box], bars_wick_only, as_of_ts=t0 + 2 * h4)
+    assert len(kept_wick) == 1
+
+
+def test_fix_8_stack_sig_two_distinct_anchors_produce_two_targets() -> None:
+    """
+    จุดที่ 8 (V3.4): ซิกค้ำ H4 ขาขึ้นสองชุด ฐานยืนยัน 1,006.50 และ 1,009.00 (ระยะ TP1=15, TP2=30)
+    - สองฐานต่างกัน -> เป้าหลัก 1,024.00 / 1,039.00 และเป้าชุดที่สอง 1,021.50 / 1,036.50
+    - ฐานซ้ำ ([1,009.00, 1,009.00]) -> เป้าชุดที่สองต้องเป็น None ไม่แสดงซ้ำ
+    """
+    res_dual = resolve_stack_dual_targets_v3_4([1006.50, 1009.00], 1009.00, 1, 15.0, 30.0)
+    assert res_dual["primary_tp1_px"] == 1024.00
+    assert res_dual["primary_tp2_px"] == 1039.00
+    assert res_dual["stack_box2_anchor"] == 1006.50
+    assert res_dual["stack_box2_tp1_px"] == 1021.50
+    assert res_dual["stack_box2_tp2_px"] == 1036.50
+
+    res_dup = resolve_stack_dual_targets_v3_4([1009.00, 1009.00], 1009.00, 1, 15.0, 30.0)
+    assert res_dup["primary_tp1_px"] == 1024.00
+    assert res_dup["stack_box2_tp1_px"] is None
+    assert res_dup["stack_box2_tp2_px"] is None
+
+
+def test_fix_9_d07_check1_fails_when_h4_data_missing() -> None:
+    """
+    จุดที่ 9 (V3.4): กรอบวัน D07 ห้ามผ่านข้อแรก (chk1) อัตโนมัติเมื่อไม่มีข้อมูลแท่ง H4
+    - ไม่มี H4/H1 -> data_ready=False, chk1_passed=False, reason='INSUFFICIENT_CYCLE_DATA'
+    - มีแท่ง H4 ปิด >= 3 แท่งพร้อมสถานะวงจร -> data_ready=True, chk1_passed=True (โดยไม่บังคับต้องมีซิก H1)
+    """
+    t0 = 1_700_000_000
+    h4 = 14400
+    res_missing = evaluate_d07_check1_cycle_v3_4(None, None, None, None, as_of_ts=t0 + 4 * h4)
+    assert res_missing["data_ready"] is False
+    assert res_missing["chk1_passed"] is False
+    assert res_missing["reason"] == "INSUFFICIENT_CYCLE_DATA"
+
+    h4_bars = {
+        "ts": np.array([t0, t0 + h4, t0 + 2 * h4], dtype=np.int64),
+        "close_ts": np.array([t0 + h4, t0 + 2 * h4, t0 + 3 * h4], dtype=np.int64),
+    }
+    res_ready = evaluate_d07_check1_cycle_v3_4(
+        h4_bars=h4_bars,
+        h1_bars=None,
+        h4_cycle=SimpleNamespace(cycle_state="ACTIVE_RUN"),
+        h1_cycle=None,
+        as_of_ts=t0 + 4 * h4,
+    )
+    assert res_ready["data_ready"] is True
+    assert res_ready["chk1_passed"] is True
 
 
 def test_master_clean_remains_untouched_and_zero_junk() -> None:
